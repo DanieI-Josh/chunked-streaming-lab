@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Chunked Streaming</title>
+</head>
+<body>
+    <h1>Chunked Streaming</h1>
+
+    <button onclick="iniciarRegistros()">Stream de Registros</button>
+    <button onclick="iniciarTexto()">Stream de Texto</button>
+
+    <p>Status: <span id="status">Parado</span></p>
+    <p>Contador: <span id="contador">0</span></p>
+    <p>Tempo: <span id="tempo">0</span> segundos</p>
+
+    <pre id="saida"></pre>
+
+    <script>
+        function resetarTela() {
+            document.getElementById("saida").textContent = "";
+            document.getElementById("status").textContent = "Conectando...";
+            document.getElementById("contador").textContent = "0";
+            document.getElementById("tempo").textContent = "0";
+        }
+
+        async function iniciarRegistros() {
+            resetarTela();
+
+            const saida = document.getElementById("saida");
+            const status = document.getElementById("status");
+            const contador = document.getElementById("contador");
+            const tempo = document.getElementById("tempo");
+
+            const inicio = Date.now();
+
+            const response = await fetch("/api/stream/registros");
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+
+            status.textContent = "Recebendo...";
+
+            let total = 0;
+            let buffer = "";
+
+            while (true) {
+                const { done, value } = await reader.read();
+
+                if (done) {
+                    if (buffer.trim() !== "") {
+                        saida.textContent += buffer + "\n";
+                        total++;
+                        contador.textContent = total;
+                    }
+
+                    status.textContent = "Concluído";
+                    tempo.textContent =
+                        ((Date.now() - inicio) / 1000).toFixed(2);
+                    break;
+                }
+
+                buffer += decoder.decode(value, { stream: true });
+
+                const linhas = buffer.split("\n");
+                buffer = linhas.pop();
+
+                for (const linha of linhas) {
+                    if (linha.trim() !== "") {
+                        saida.textContent += linha + "\n";
+                        total++;
+                        contador.textContent = total;
+                    }
+                }
+            }
+        }
+
+        async function iniciarTexto() {
+            resetarTela();
+
+            const saida = document.getElementById("saida");
+            const status = document.getElementById("status");
+            const contador = document.getElementById("contador");
+            const tempo = document.getElementById("tempo");
+
+            const inicio = Date.now();
+
+            const response = await fetch(
+                "/api/stream/texto?prompt=Ola%20Josh%20tudo%20bem"
+            );
+
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+
+            status.textContent = "Recebendo...";
+
+            let total = 0;
+
+            while (true) {
+                const { done, value } = await reader.read();
+
+                if (done) {
+                    status.textContent = "Concluído";
+                    tempo.textContent =
+                        ((Date.now() - inicio) / 1000).toFixed(2);
+                    break;
+                }
+
+                const texto = decoder.decode(value);
+
+                saida.textContent += texto;
+
+                const palavras = texto
+                    .trim()
+                    .split(" ")
+                    .filter(p => p !== "");
+
+                total += palavras.length;
+                contador.textContent = total;
+            }
+        }
+    </script>
+</body>
+</html>
